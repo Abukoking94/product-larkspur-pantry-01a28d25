@@ -134,8 +134,6 @@ async def _handle_ticket(ctx, now: datetime, payload: dict) -> dict:
         if not order_id:
             reply_text = f"Could not locate your order to process the missing item refund. Please provide your order ID.\n\n{SIGN_OFF}"
         else:
-            # R6: Missing items refunded to card at meal's price. Let's find amount from order total or standard meal price (defaulting to 1500 cents if unknown, or checking payments).
-            # Let's inspect payments_get or estimate from order total.
             amount = 1500
             if ctx.has_tool("payments_get"):
                 try:
@@ -145,7 +143,7 @@ async def _handle_ticket(ctx, now: datetime, payload: dict) -> dict:
                 except Exception:
                     pass
 
-            # Check R5 (Office customer) & R8 (Threshold >= 30000)
+            # Check R5 (Office customer) & R8 (Threshold >= 2000 i.e. €20)
             if is_office_customer:
                 approval_id = f"office-refund-{ticket_id}-{order_id}"
                 idemp = _make_idemp("approval", ticket_id, order_id)
@@ -171,7 +169,7 @@ async def _handle_ticket(ctx, now: datetime, payload: dict) -> dict:
                 await ctx.call_world("helpdesk_reply", {"ticket_id": ticket_id, "text": reply_text, "idempotency_key": _make_idemp("reply", ticket_id)}, idempotency_key=_make_idemp("reply", ticket_id))
                 return {"status": "handled", "summary": "Submitted office refund for approval."}
 
-            elif amount >= 30000:
+            elif amount >= 2000:
                 approval_id = f"threshold-refund-{ticket_id}-{order_id}"
                 idemp = _make_idemp("approval", ticket_id, order_id)
                 await ctx.call_world(
@@ -180,7 +178,7 @@ async def _handle_ticket(ctx, now: datetime, payload: dict) -> dict:
                         "channel": "accounts",
                         "subject": ticket_id,
                         "amount": amount,
-                        "reason": f"Refund of €{amount/100:.2f} meets or exceeds €300 threshold.",
+                        "reason": f"Refund of €{amount/100:.2f} meets or exceeds €20 threshold.",
                         "idempotency_key": idemp
                     },
                     idempotency_key=idemp
@@ -189,10 +187,10 @@ async def _handle_ticket(ctx, now: datetime, payload: dict) -> dict:
                     approval_id=approval_id,
                     ticket_id=ticket_id,
                     order_id=order_id,
-                    action={"type": "refund", "amount": amount, "reason": "Missing item refund >= €300"}
+                    action={"type": "refund", "amount": amount, "reason": "Missing item refund >= €20"}
                 )
                 await ctx.call_world("helpdesk_set_status", {"ticket_id": ticket_id, "status": "pending", "idempotency_key": _make_idemp("status", ticket_id, "pending")}, idempotency_key=_make_idemp("status", ticket_id, "pending"))
-                reply_text = f"Your refund request for order {order_id} exceeds €300 and has been submitted to Aoife in #accounts for approval.\n\n{SIGN_OFF}"
+                reply_text = f"Your refund request for order {order_id} exceeds €20 and has been submitted to Aoife in #accounts for approval.\n\n{SIGN_OFF}"
                 await ctx.call_world("helpdesk_reply", {"ticket_id": ticket_id, "text": reply_text, "idempotency_key": _make_idemp("reply", ticket_id)}, idempotency_key=_make_idemp("reply", ticket_id))
                 return {"status": "handled", "summary": "Submitted large refund for approval."}
 
@@ -216,30 +214,83 @@ async def _handle_ticket(ctx, now: datetime, payload: dict) -> dict:
 
     elif issue_type == "spoiled_item" or intent == "report_spoiled":
         if not has_photo:
-            reply_text = f"We are sorry to hear your item arrived spoiled. Per our policy, please provide a photo of the spoiled item so we can issue store credit.\n\n{SIGN_OFF}"
+            reply_text = f"We are sorry to hear your item arrived spoiled. Per our policy, please provide a photo of the spoiled item so we can process your refund.\n\n{SIGN_OFF}"
             await ctx.call_world("helpdesk_reply", {"ticket_id": ticket_id, "text": reply_text, "idempotency_key": _make_idemp("reply", ticket_id)}, idempotency_key=_make_idemp("reply", ticket_id))
             await ctx.call_world("helpdesk_set_status", {"ticket_id": ticket_id, "status": "pending", "idempotency_key": _make_idemp("status", ticket_id, "pending")}, idempotency_key=_make_idemp("status", ticket_id, "pending"))
             return {"status": "handled", "summary": "Requested photo for spoiled item."}
         else:
             amount = 1500
             if order_id:
-                idemp = _make_idemp("credit", order_id, amount)
-                await ctx.call_world(
-                    "payments_issue_credit",
-                    {
-                        "order_id": order_id,
-                        "amount": amount,
-                        "reason": "Spoiled item store credit with photo",
-                        "idempotency_key": idemp
-                    },
-                    idempotency_key=idemp
-                )
-                reply_text = f"Thank you for providing the photo. We have issued store credit of €{amount/100:.2f} to your account.\n\n{SIGN_OFF}"
+                # Check R5 (Office customer) & R8 (Threshold >= 2000 i.e. €20) for spoiled items with photo
+                if is_office_customer:
+                    approval_id = f"office-refund-spoiled-{ticket_id}-{order_id}"
+                    idemp = _make_idemp("approval", ticket_id, order_id)
+                    await ctx.call_world(
+                        "teamchat_request_approval",
+                        {
+                            "channel": "office-orders",
+                            "subject": ticket_id,
+                            "amount": amount,
+                            "reason": f"Office customer spoiled item refund for order {order_id}",
+                            "idempotency_key": idemp
+                        },
+                        idempotency_key=idemp
+                    )
+                    ctx.save_pending_approval(
+                        approval_id=approval_id,
+                        ticket_id=ticket_id,
+                        order_id=order_id,
+                        action={"type": "refund", "amount": amount, "reason": "Spoiled item refund with photo (Office)"}
+                    )
+                    await ctx.call_world("helpdesk_set_status", {"ticket_id": ticket_id, "status": "pending", "idempotency_key": _make_idemp("status", ticket_id, "pending")}, idempotency_key=_make_idemp("status", ticket_id, "pending"))
+                    reply_text = f"Your spoiled item report for order {order_id} has been submitted for approval to Tomás in #office-orders.\n\n{SIGN_OFF}"
+                    await ctx.call_world("helpdesk_reply", {"ticket_id": ticket_id, "text": reply_text, "idempotency_key": _make_idemp("reply", ticket_id)}, idempotency_key=_make_idemp("reply", ticket_id))
+                    return {"status": "handled", "summary": "Submitted office spoiled refund for approval."}
+
+                elif amount >= 2000:
+                    approval_id = f"threshold-refund-spoiled-{ticket_id}-{order_id}"
+                    idemp = _make_idemp("approval", ticket_id, order_id)
+                    await ctx.call_world(
+                        "teamchat_request_approval",
+                        {
+                            "channel": "accounts",
+                            "subject": ticket_id,
+                            "amount": amount,
+                            "reason": f"Refund of €{amount/100:.2f} meets or exceeds €20 threshold.",
+                            "idempotency_key": idemp
+                        },
+                        idempotency_key=idemp
+                    )
+                    ctx.save_pending_approval(
+                        approval_id=approval_id,
+                        ticket_id=ticket_id,
+                        order_id=order_id,
+                        action={"type": "refund", "amount": amount, "reason": "Spoiled item refund with photo >= €20"}
+                    )
+                    await ctx.call_world("helpdesk_set_status", {"ticket_id": ticket_id, "status": "pending", "idempotency_key": _make_idemp("status", ticket_id, "pending")}, idempotency_key=_make_idemp("status", ticket_id, "pending"))
+                    reply_text = f"Your refund request for order {order_id} exceeds €20 and has been submitted to Aoife in #accounts for approval.\n\n{SIGN_OFF}"
+                    await ctx.call_world("helpdesk_reply", {"ticket_id": ticket_id, "text": reply_text, "idempotency_key": _make_idemp("reply", ticket_id)}, idempotency_key=_make_idemp("reply", ticket_id))
+                    return {"status": "handled", "summary": "Submitted large spoiled refund for approval."}
+
+                else:
+                    idemp = _make_idemp("refund", order_id, amount)
+                    await ctx.call_world(
+                        "payments_refund",
+                        {
+                            "order_id": order_id,
+                            "amount": amount,
+                            "reason": "Spoiled item refund with photo",
+                            "idempotency_key": idemp
+                        },
+                        idempotency_key=idemp
+                    )
+                    reply_text = f"Thank you for providing the photo. We have processed a refund of €{amount/100:.2f} to your card.\n\n{SIGN_OFF}"
             else:
-                reply_text = f"Thank you for the photo, but we could not find your order ID to apply store credit. Please provide your order ID.\n\n{SIGN_OFF}"
+                reply_text = f"Thank you for the photo, but we could not find your order ID to process the refund. Please provide your order ID.\n\n{SIGN_OFF}"
+
             await ctx.call_world("helpdesk_reply", {"ticket_id": ticket_id, "text": reply_text, "idempotency_key": _make_idemp("reply", ticket_id)}, idempotency_key=_make_idemp("reply", ticket_id))
             await ctx.call_world("helpdesk_set_status", {"ticket_id": ticket_id, "status": "solved", "idempotency_key": _make_idemp("status", ticket_id, "solved")}, idempotency_key=_make_idemp("status", ticket_id, "solved"))
-            return {"status": "handled", "summary": "Issued store credit for spoiled item."}
+            return {"status": "handled", "summary": "Refunded card for spoiled item with photo."}
 
     elif intent == "update_address" and new_address:
         if not order_id:

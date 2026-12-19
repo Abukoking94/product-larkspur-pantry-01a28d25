@@ -1,11 +1,11 @@
 # Product Mold — Larkspur Pantry (`larkspur-pantry-01a28d25-larkspur`)
 
-- **Version:** `1.0.0`
+- **Version:** `1.1.0`
 - **Run ID:** `01a28d25-2182-71e1-8d91-b6806a93f7b5`
 - **Conversation Source:** `conversations/01a28d25-2182-71e1-8d91-b6806a93f7b5.json`
 - **Timezone:** `Europe/Dublin`
 - **Currency / Unit:** `EUR` (`cents`)
-- **Compiled At:** `2026-12-19T07:37:02Z`
+- **Compiled At:** `2026-12-19T08:24:40Z`
 
 ## Product Summary
 Larkspur Pantry box desk handling customer subscription changes (skips, pauses, cancellations, meal swaps, address updates) and complaints (missing/spoiled items) while enforcing kitchen cutoffs, allergen safety rules, office account approvals, and financial thresholds.
@@ -38,10 +38,10 @@ Larkspur Pantry box desk handling customer subscription changes (skips, pauses, 
 
 ### R3 — Kitchen Cutoffs - Thursday Delivery
 - **Category:** `operations`
-- **Specification:** Thursday boxes close Tuesday 18:00 Irish time. A change after the cutoff applies to the following week.
-- **Source:** `Q8`
+- **Specification:** Thursday boxes close Tuesday 12:00 Irish time. A change after the cutoff applies to the following week.
+- **Source:** `change_order:larkspur-change-1`
 - **Is Default:** `False`
-- **Decision Reason:** Kitchen cutoff schedule provided by Declan.
+- **Decision Reason:** Thursday's packing cutoff moves to Tuesday 12:00.
 
 ### R4 — Kitchen Cutoffs - Saturday Delivery
 - **Category:** `operations`
@@ -59,24 +59,24 @@ Larkspur Pantry box desk handling customer subscription changes (skips, pauses, 
 
 ### R6 — Missing Item Refund Policy
 - **Category:** `accounts`
-- **Specification:** Missing items are refunded to the card at the meal's price.
-- **Source:** `Q21`
+- **Specification:** Missing items are refunded to the card at the meal's price. Refunds over €20 need Aoife's approval in #accounts.
+- **Source:** `change_order:larkspur-change-1`
 - **Is Default:** `False`
-- **Decision Reason:** Accounts policy for missing items.
+- **Decision Reason:** Refunds for missing items over €20 need Aoife's approval in #accounts.
 
-### R7 — Spoiled Item Credit Policy
+### R7 — Spoiled Item Refund Policy
 - **Category:** `accounts`
-- **Specification:** Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money.
-- **Source:** `Q21`
+- **Specification:** Spoiled items are refunded to the card for the meal, and only with a photo; without a photo ask for one and move no money.
+- **Source:** `change_order:larkspur-change-1`
 - **Is Default:** `False`
-- **Decision Reason:** Accounts policy for spoiled items.
+- **Decision Reason:** Spoiled items with a photo are refunded to the card instead of credited.
 
 ### R8 — General Refund Approval Threshold
 - **Category:** `accounts`
-- **Specification:** Refunds of €300.00 (30000 minor units) or more need Aoife's approval in #accounts before money moves.
-- **Source:** `Q22`
+- **Specification:** Refunds of €20.00 (2000 minor units) or more need Aoife's approval in #accounts before money moves.
+- **Source:** `change_order:larkspur-change-1`
 - **Is Default:** `False`
-- **Decision Reason:** Accounts monetary threshold rule.
+- **Decision Reason:** Refunds for missing items over €20 need Aoife's approval in #accounts.
 
 ## Explicit Defaults (Unanswered Gaps)
 
@@ -89,3 +89,7 @@ Larkspur Pantry box desk handling customer subscription changes (skips, pauses, 
 ## Operational Quirks & Guardrails
 
 - **Policy Page Outdatedness**: The 'Changing your box' page saying 48 hours is out of date; use the explicit kitchen cutoff schedule provided by kitchen operations. *(source: `Q8`; reason: Explicit instruction from Declan that policy page timeframe is superseded by specific kitchen cutoffs.)*
+
+## Change History
+
+- **`v1.1.0` (`larkspur-change-1`, 2026-12-19T08:24:40Z):** Two changes from now: refunds for missing items over €20 need Aoife's approval in #accounts (no approval was needed below €300 before), and spoiled items with a photo are refunded to the card instead of credited. Thursday's packing cutoff m *(raw: Two changes from now: refunds for missing items over €20 need Aoife's approval in #accounts (no approval was needed below €300 before), and spoiled items with a photo are refunded to the card instead )*
